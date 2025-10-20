@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ALGO BOT V2.0 — Premium (Binance / Bybit / OKX / Bitget)</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#f4f6f8; --card:#fff; --muted:#61707a;
+  --neon:#00E5FF; --neon-2:#00C2E6;
+  --glass: rgba(3,6,10,0.03);
+  --success:#22C55E; --danger:#FF6B6B; --shadow:0 10px 40px rgba(10,20,30,0.06);
+}
+*{box-sizing:border-box}
+body{font-family:Inter, system-ui, Roboto, Arial; margin:0; background:linear-gradient(180deg,#f7fafc,#eef2f6); color:#071422; padding:18px}
+.app{max-width:1200px;margin:0 auto}
+.card{background:var(--card);border-radius:12px;padding:14px;border:1px solid rgba(2,6,23,0.04);box-shadow:var(--shadow)}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:60px;height:60px;border-radius:12px;background:linear-gradient(135deg,var(--neon),var(--neon-2));display:flex;align-items:center;justify-content:center;font-weight:900;color:#042022}
+.title{font-weight:900;font-size:20px}
+.muted{color:var(--muted);font-size:13px}
+
+/* top controls */
+.controls{display:flex;gap:10px;align-items:center}
+.controls select,input{padding:8px;border-radius:10px;border:1px solid rgba(2,6,23,0.06);background:transparent}
+.controls .btn{padding:8px 12px;border-radius:10px;border:none;background:linear-gradient(90deg,var(--neon),var(--neon-2));font-weight:800;cursor:pointer}
+.controls .btn.ghost{background:transparent;border:1px solid rgba(2,6,23,0.06);color:var(--muted)}
+
+/* layout */
+.grid{display:grid;grid-template-columns:320px 1fr;gap:16px;margin-top:14px}
+@media(max-width:980px){.grid{grid-template-columns:1fr} .controls{flex-wrap:wrap}}
+
+/* left */
+.left{display:flex;flex-direction:column;gap:12px}
+.searchWrap{display:flex;gap:8px;align-items:center}
+.searchInput{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(2,6,23,0.06)}
+.suggestions{max-height:220px;overflow:auto;margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.sugg{display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px;background:var(--glass);cursor:pointer;border:1px solid rgba(2,6,23,0.03)}
+.coinBadge{width:36px;height:36;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:#e9fbff;color:#042022;overflow:hidden}
+
+/* right */
+.right .topRow{display:flex;justify-content:space-between;align-items:center}
+.priceBig{font-weight:900;font-size:22px}
+.meta{color:var(--muted);font-size:13px}
+
+/* chart */
+#chart{height:520px;border-radius:10px;margin-top:12px;overflow:hidden;border:1px solid rgba(2,6,23,0.06)}
+
+/* analyzer */
+.analyzer{display:flex;gap:12px;margin-top:12px;flex-wrap:wrap}
+.pane{flex:1;min-width:220px;padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(2,6,23,0.01),rgba(2,6,23,0.005));border:1px solid rgba(2,6,23,0.04)}
+.pane h4{margin:0 0 8px 0}
+.reason{font-size:14px;color:#0b1720}
+.conf{font-weight:900;font-size:18px;margin-top:8px}
+
+/* export area */
+.mono{font-family:monospace;color:#52606d;word-break:break-all;background:#f7fbfc;padding:8px;border-radius:8px;border:1px solid rgba(2,6,23,0.03);}
+
+/* footer */
+footer{margin-top:16px;text-align:center;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card header">
+    <div class="brand">
+      <div class="logo">A</div>
+      <div>
+        <div class="title">ALGO BOT V2.0 <span style="color:var(--neon)">Premium</span></div>
+        <div class="muted">Binance • Bybit • OKX • Bitget • Live analyzer</div>
+      </div>
+    </div>
+
+    <div class="controls" role="search" aria-label="Main controls">
+      <select id="exchangeSelect" title="Exchange">
+        <option value="BINANCE">Binance</option>
+        <option value="BYBIT">Bybit</option>
+        <option value="OKX">OKX</option>
+        <option value="BITGET">Bitget</option>
+      </select>
+
+      <input id="searchBox" class="searchInput" placeholder="Search pair (e.g. BTC, ETH, DOGE, PEPE)">
+
+      <select id="timeframe" title="Timeframe">
+        <option value="1m">1m</option><option value="5m" selected>5m</option><option value="15m">15m</option><option value="1h">1h</option><option value="4h">4h</option><option value="1d">1d</option>
+      </select>
+
+      <button id="analyzeBtn" class="btn">Analyze</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="left card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:800">Market Search</div>
+        <div class="muted">Live pairs (Binance primary)</div>
+      </div>
+
+      <div class="searchWrap">
+        <input id="filter" placeholder="Type to search (live)" class="searchInput">
+        <button id="refreshPairs" class="btn" title="Refresh list">⟳</button>
+      </div>
+
+      <div id="suggestions" class="suggestions" aria-live="polite"></div>
+
+      <div style="margin-top:8px">
+        <div style="font-weight:800">Your account</div>
+        <div id="userArea" style="margin-top:8px">
+          <!-- activation/login UI inserted here -->
+        </div>
+      </div>
+
+    </div>
+
+    <div class="right card">
+      <div class="topRow">
+        <div>
+          <div id="pairTitle" style="font-weight:800">—</div>
+          <div class="meta" id="pairMeta">—</div>
+        </div>
+        <div style="text-align:right">
+          <div id="price" class="priceBig">—</div>
+          <div class="meta" id="priceMeta">—</div>
+        </div>
+      </div>
+
+      <div id="chart"></div>
+
+      <div class="analyzer">
+        <div class="pane">
+          <h4>Signal</h4>
+          <div id="signal" style="font-size:20px;font-weight:900">—</div>
+          <div class="muted" id="indicators">—</div>
+          <div style="margin-top:10px">
+            <div class="reason" id="reasonText">—</div>
+            <div class="conf" id="confidence">—</div>
+          </div>
+        </div>
+
+        <div class="pane">
+          <h4>Levels</h4>
+          <div><strong>Entry:</strong> <span id="entry">—</span></div>
+          <div><strong>SL:</strong> <span id="sl">—</span></div>
+          <div><strong>TP:</strong> <span id="tp">—</span></div>
+          <div style="margin-top:8px" class="muted">SL/TP are calculated using ATR and multipliers (editable)</div>
+          <div style="margin-top:8px">
+            <label>SL mult</label>
+            <input id="slMult" value="1.0" style="width:100%" />
+            <label>TP mult</label>
+            <input id="tpMult" value="2.0" style="width:100%" />
+          </div>
+        </div>
+
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+        <button id="exportBtn" class="btn ghost">Export Account</button>
+        <button id="importBtn" class="btn ghost">Import Account</button>
+        <div id="exportOut" class="mono" style="flex:1"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>© 2025 ALGO BOT V2.0</footer>
+</div>
+
+<!-- TradingView -->
+<script src="https://s3.tradingview.com/tv.js"></script>
+
+<script>
+/*
+  All-in-one live version:
+  - Exchanges: Binance, Bybit, OKX, Bitget
+  - Live pairs: fetched from Binance, searchable
+  - Coin icons via CoinGecko (best-effort)
+  - Analyzer: EMA9/21 crossover + ATR14; reasons & heuristic confidence %
+  - Keys: single-use keys in format like 3456-KHSJ-28NA stored in localStorage (demo)
+  NOTE: This is client-side demo code. For real licensing/auth use server-side validation.
+*/
+
+/* ----------- Preset keys (new format) ----------- */
+const PRESET_KEYS = [
+  "3456-KHSJ-28NA",
+  "9821-LQPW-59ZX",
+  "4422-MKJE-91TR",
+  "7755-PQWE-12BN",
+  "6644-RYUT-94MC",
+  "1122-ZXCV-77OP",
+  "5533-BYTR-88KL",
+  "9922-QWEM-09LP",
+  "3377-DSPK-41NZ",
+  "8844-TYUI-56GB"
+];
+const STORAGE_KEYS = 'algobot_keys_v3';
+const STORAGE_USERS = 'algobot_users_v3';
+const STORAGE_LOGGED = 'algobot_logged_in_v3';
+
+function initKeys(){
+  if(!localStorage.getItem(STORAGE_KEYS)){
+    const obj = {}; PRESET_KEYS.forEach(k=> obj[k] = { used:false });
+    localStorage.setItem(STORAGE_KEYS, JSON.stringify(obj));
+  } else {
+    // ensure preset presence
+    const existing = JSON.parse(localStorage.getItem(STORAGE_KEYS));
+    let changed=false;
+    PRESET_KEYS.forEach(k=>{ if(!existing[k]){ existing[k]={used:false}; changed=true; }});
+    if(changed) localStorage.setItem(STORAGE_KEYS, JSON.stringify(existing));
+  }
+}
+initKeys();
+
+function getKeys(){ return JSON.parse(localStorage.getItem(STORAGE_KEYS) || '{}'); }
+function setKeys(o){ localStorage.setItem(STORAGE_KEYS, JSON.stringify(o)); }
+function getUsers(){ return JSON.parse(localStorage.getItem(STORAGE_USERS) || '{}'); }
+function setUsers(u){ localStorage.setItem(STORAGE_USERS, JSON.stringify(u)); }
+
+async function sha256(msg){
+  const enc = new TextEncoder(); const data = enc.encode(msg); const h = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+/* ----------- DOM refs ----------- */
+const exchangeSelect = document.getElementById('exchangeSelect');
+const searchBox = document.getElementById('searchBox');
+const filterInput = document.getElementById('filter');
+const suggestions = document.getElementById('suggestions');
+const timeframe = document.getElementById('timeframe');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const refreshPairs = document.getElementById('refreshPairs');
+
+const pairTitle = document.getElementById('pairTitle');
+const pairMeta = document.getElementById('pairMeta');
+const priceEl = document.getElementById('price');
+const priceMeta = document.getElementById('priceMeta');
+
+const entryEl = document.getElementById('entry');
+const slEl = document.getElementById('sl');
+const tpEl = document.getElementById('tp');
+const slMultInput = document.getElementById('slMult');
+const tpMultInput = document.getElementById('tpMult');
+
+const signalEl = document.getElementById('signal');
+const indicatorsEl = document.getElementById('indicators');
+const reasonText = document.getElementById('reasonText');
+const confidenceEl = document.getElementById('confidence');
+
+const exportBtn = document.getElementById('exportBtn');
+const importBtn = document.getElementById('importBtn');
+const exportOut = document.getElementById('exportOut');
+
+/* TradingView widget */
+let tvWidget = null;
+function createTradingView(sym, interval){
+  const container = document.getElementById('chart'); container.innerHTML = '';
+  if(!window.TradingView || !window.TradingView.widget){
+    container.innerHTML = '<div style="padding:20px;color:#9aa4b2">Loading chart engine…</div>';
+    setTimeout(()=>createTradingView(sym, interval), 300);
+    return;
+  }
+  const tvInterval = interval.endsWith('m') ? interval.replace('m','') : (interval==='1h'?'60':(interval==='4h'?'240':(interval==='1d'?'D':interval)));
+  try{
+    tvWidget = new TradingView.widget({
+      autosize:true, symbol: sym, interval: tvInterval, timezone:"Etc/UTC", theme:"light",
+      container_id:"chart", studies:["RSI@tv-basicstudies"], allow_symbol_change:true, details:true, locale:"en"
+    });
+  }catch(e){ console.error('TV err', e); }
+}
+
+/* ---------- Live pair list (Binance) ---------- */
+let allBinanceSymbols = []; // array of symbol strings like BTCUSDT
+async function fetchBinanceSymbols(){
+  try{
+    const r = await fetch('https://api.binance.com/api/v3/exchangeInfo');
+    const j = await r.json();
+    allBinanceSymbols = j.symbols.filter(s=> s.status==='TRADING' && s.symbol.endsWith('USDT')).map(s=> ({symbol:s.symbol, base:s.baseAsset, quote:s.quoteAsset}));
+    renderSuggestions(allBinanceSymbols.slice(0,200));
+  }catch(e){
+    console.error('Binance symbols fetch failed', e);
+    suggestions.innerHTML = '<div class="muted">Failed to fetch pairs from Binance.</div>';
+  }
+}
+
+// initial fetch
+fetchBinanceSymbols();
+
+// filter / search behavior
+filterInput.addEventListener('input', ()=> {
+  const q = filterInput.value.trim().toLowerCase();
+  if(!q){ renderSuggestions(allBinanceSymbols.slice(0,80)); return; }
+  const filtered = allBinanceSymbols.filter(s => s.symbol.toLowerCase().includes(q) || s.base.toLowerCase().includes(q) || s.quote.toLowerCase().includes(q));
+  renderSuggestions(filtered.slice(0,120));
+});
+
+searchBox.addEventListener('input', async ()=>{
+  const q = searchBox.value.trim();
+  if(!q){ renderSuggestions(allBinanceSymbols.slice(0,80)); return; }
+  // try local filter first
+  const ql = q.toLowerCase();
+  const local = allBinanceSymbols.filter(s => s.symbol.toLowerCase().includes(ql) || s.base.toLowerCase().includes(ql));
+  if(local.length>0){ renderSuggestions(local.slice(0,80)); return; }
+  // fallback: try coin search via CoinGecko to find matching coin ids/symbols and show results
+  try{
+    const r = await fetch('https://api.coingecko.com/api/v3/search?query=' + encodeURIComponent(q));
+    const j = await r.json();
+    const coins = j.coins || [];
+    // try to map coins to BINANCE symbol by base asset
+    const mapped = [];
+    for(const c of coins.slice(0,20)){
+      const base = c.symbol.toUpperCase();
+      const sym = allBinanceSymbols.find(s=> s.base === base);
+      if(sym) mapped.push(sym);
+    }
+    if(mapped.length>0) renderSuggestions(mapped);
+    else renderSuggestions(allBinanceSymbols.slice(0,80));
+  }catch(e){ renderSuggestions(allBinanceSymbols.slice(0,80)); }
+});
+
+// suggestions render
+function renderSuggestions(list){
+  suggestions.innerHTML = '';
+  for(const s of list){
+    const div = document.createElement('div'); div.className='sugg';
+    const imgWrap = document.createElement('div'); imgWrap.className='coinBadge';
+    // attempt to set coin image via CoinGecko (async) — show letters until loaded
+    imgWrap.textContent = s.base.substring(0,3);
+    div.appendChild(imgWrap);
+    const info = document.createElement('div');
+    info.innerHTML = `<div style="font-weight:700">${s.base}/${s.quote}</div><div class="muted" style="font-size:12px">${s.symbol} • Binance</div>`;
+    div.appendChild(info);
+    div.addEventListener('click', async ()=>{
+      // try to load ico from CoinGecko
+      const coinImg = await fetchCoinImage(s.base);
+      if(coinImg) imgWrap.innerHTML = `<img src="${coinImg}" alt="${s.base}" style="width:36px;height:36;border-radius:50%;">`;
+      selectPair(s.symbol, 'BINANCE');
+    });
+    suggestions.appendChild(div);
+  }
+}
+
+/* fetch coin image from CoinGecko by symbol (best-effort) */
+async function fetchCoinImage(base){
+  try{
+    const q = base.toLowerCase();
+    const r = await fetch('https://api.coingecko.com/api/v3/search?query=' + encodeURIComponent(q));
+    const j = await r.json();
+    if(j.coins && j.coins.length>0){
+      const cg = j.coins.find(c=> c.symbol.toLowerCase() === q) || j.coins[0];
+      if(cg && cg.thumb) return cg.thumb;
+    }
+  }catch(e){ /* ignore */ }
+  return null;
+}
+
+/* ---------- Exchange price fetch helpers ---------- */
+async function fetchPrice(exchange, symbol){
+  // symbol expected like BTCUSDT
+  try{
+    if(exchange === 'BINANCE'){
+      const r = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=' + symbol);
+      const j = await r.json();
+      return parseFloat(j.price);
+    } else if(exchange === 'BYBIT'){
+      const r = await fetch('https://api.bybit.com/v2/public/tickers?symbol=' + symbol);
+      const j = await r.json();
+      if(j && j.result && j.result.length>0) return parseFloat(j.result[0].last_price || j.result[0].last_price);
+    } else if(exchange === 'OKX'){
+      // OKX uses format like BTC-USDT
+      const inst = symbol.replace('USDT','-USDT').replace('USDC','-USDC');
+      const r = await fetch('https://www.okx.com/api/v5/market/ticker?instId=' + inst);
+      const j = await r.json();
+      if(j && j.data && j.data.length>0) return parseFloat(j.data[0].last);
+    } else if(exchange === 'BITGET'){
+      // Bitget public ticker
+      const r = await fetch('https://api.bitget.com/api/spot/v1/market/ticker?symbol=' + symbol);
+      const j = await r.json();
+      if(j && j.data && j.data.length>0) return parseFloat(j.data[0].last);
+    }
+  }catch(e){ console.warn('price fetch err', e); }
+  return null;
+}
+
+/* ---------- Klines fetch helpers (Binance primary, Bybit fallback) ---------- */
+async function fetchKlinesBinance(symbolId, interval, limit=500){
+  // Binance interval format e.g. 5m,1h
+  const params = new URLSearchParams({ symbol: symbolId, interval: interval, limit: limit });
+  const r = await fetch('https://api.binance.com/api/v3/klines?' + params.toString());
+  if(!r.ok) throw new Error('Binance klines failed');
+  const j = await r.json();
+  const opens=[], highs=[], lows=[], closes=[], times=[];
+  for(const k of j){ opens.push(parseFloat(k[1])); highs.push(parseFloat(k[2])); lows.push(parseFloat(k[3])); closes.push(parseFloat(k[4])); times.push(k[0]); }
+  return {opens, highs, lows, closes, times};
+}
+
+async function fetchKlinesBybit(symbolId, interval, limit=500){
+  // interval mapping: 1m -> 1, 5m -> 5, 1h -> 60 etc
+  let i = interval;
+  if(interval.endsWith('m')) i = parseInt(interval.replace('m',''));
+  else if(interval === '1h') i = 60;
+  else if(interval === '4h') i = 240;
+  else if(interval === '1d') i = 1440;
+  const url = `https://api.bybit.com/public/linear/kline?symbol=${symbolId}&interval=${i}&limit=${limit}`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('Bybit klines failed');
+  const j = await r.json();
+  const data = j.result || j;
+  const opens=[], highs=[], lows=[], closes=[], times=[];
+  if(Array.isArray(data)){
+    for(const k of data){ opens.push(parseFloat(k.open)); highs.push(parseFloat(k.high)); lows.push(parseFloat(k.low)); closes.push(parseFloat(k.close)); times.push(k.start || k[0]); }
+    return {opens, highs, lows, closes, times};
+  } else if(data.list){
+    for(const k of data.list){ opens.push(parseFloat(k.open)); highs.push(parseFloat(k.high)); lows.push(parseFloat(k.low)); closes.push(parseFloat(k.close)); times.push(k.start || k[0]); }
+    return {opens, highs, lows, closes, times};
+  }
+  throw new Error('Bybit klines unexpected');
+}
+
+/* ---------- Technical functions ---------- */
+function ema(arr, period){
+  const out = new Array(arr.length).fill(null);
+  const k = 2/(period+1);
+  let prev = arr.slice(0,period).reduce((a,b)=>a+b,0)/period;
+  out[period-1]=prev;
+  for(let i=period;i<arr.length;i++){ const v = arr[i]*k + prev*(1-k); out[i]=v; prev=v; }
+  return out;
+}
+function atr(highs,lows,closes,period=14){
+  const trs=[];
+  for(let i=0;i<highs.length;i++){
+    if(i===0) trs.push(highs[i]-lows[i]);
+    else trs.push(Math.max(highs[i]-lows[i], Math.abs(highs[i]-closes[i-1]), Math.abs(lows[i]-closes[i-1])));
+  }
+  const out = new Array(trs.length).fill(null);
+  for(let i=period-1;i<trs.length;i++){ const sum = trs.slice(i-period+1,i+1).reduce((a,b)=>a+b,0); out[i]=sum/period; }
+  return out;
+}
+
+/* ---------- UI actions ---------- */
+let currentPair = null; // e.g. BTCUSDT
+let currentExchange = 'BINANCE';
+
+function selectPair(symbol, exchange){
+  currentPair = symbol;
+  currentExchange = exchange;
+  pairTitle.textContent = symbol;
+  pairMeta.textContent = `${exchange} • ${timeframe.value}`;
+  // fetch price
+  fetchPrice(exchange, symbol).then(p=>{
+    if(p !== null){ priceEl.textContent = (p>1? p.toFixed(4) : p.toFixed(6)); priceMeta.textContent = exchange; }
+    else priceEl.textContent = '—';
+  });
+  // update chart
+  createTradingView((exchange==='BINANCE' ? 'BINANCE:' : (exchange==='BYBIT' ? 'BYBIT:' : (exchange==='OKX' ? 'OKX:' : 'BITGET:'))) + symbol, timeframe.value);
+  // run analysis
+  analyzeForPair(exchange, symbol, timeframe.value);
+}
+
+// analyze when symbol/exchange/timeframe change
+exchangeSelect.addEventListener('change', ()=> {
+  currentExchange = exchangeSelect.value;
+  if(currentPair) selectPair(currentPair, currentExchange);
+});
+timeframe.addEventListener('change', ()=> { if(currentPair) selectPair(currentPair, currentExchange); });
+analyzeBtn.addEventListener('click', ()=> { if(currentPair) analyzeForPair(currentExchange, currentPair, timeframe.value); else alert('Select a pair first'); });
+refreshPairs.addEventListener('click', ()=> fetchBinanceSymbols());
+
+/* auto analyze when select changed in suggestions handled by selectPair */
+
+/* ---------- Analysis logic: EMA cross + ATR + last candle ---------- */
+async function analyzeForPair(exchange, symbol, interval){
+  try{
+    // fetch klines (prefer Binance)
+    let kl = null;
+    try{ kl = await fetchKlinesBinance(symbol, interval, 500); }
+    catch(e){
+      if(exchange === 'BYBIT') kl = await fetchKlinesBybit(symbol, interval, 500);
+      else throw e;
+    }
+    const closes = kl.closes, highs = kl.highs, lows = kl.lows;
+    const ema9 = ema(closes,9), ema21 = ema(closes,21), atr14 = atr(highs,lows,closes,14);
+    const last = closes[closes.length-1];
+    const prev = closes[closes.length-2];
+    const lastE9 = ema9[ema9.length-1], lastE21 = ema21[ema21.length-1];
+    const prevE9 = ema9[ema9.length-2], prevE21 = ema21[ema21.length-2];
+    const lastAtr = atr14[atr14.length-1] || atr14.filter(x=>x!=null).slice(-1)[0];
+
+    // basic signal
+    let signal = 'NEUTRAL';
+    let reasons = [];
+    let confidence = 50; // base
+
+    if(prevE9 != null && prevE21 != null && lastE9 != null && lastE21 != null){
+      if(prevE9 <= prevE21 && lastE9 > lastE21){ signal='LONG'; reasons.push('EMA9 crossed above EMA21 (bullish crossover)'); confidence += 18; }
+      else if(prevE9 >= prevE21 && lastE9 < lastE21){ signal='SHORT'; reasons.push('EMA9 crossed below EMA21 (bearish crossover)'); confidence += 18; }
+      else { signal = (lastE9 > lastE21) ? 'LONG (trend)' : 'SHORT (trend)'; reasons.push('Trend suggested by EMA alignment'); confidence += (lastE9 > lastE21 ? 8 : 8); }
+    } else {
+      signal = (lastE9 > lastE21) ? 'LONG' : 'SHORT';
+      reasons.push('EMA alignment');
+      confidence += 6;
+    }
+
+    // candle direction
+    if(last > prev){ reasons.push('Last candle bullish (price rising)'); confidence += 6; } else if(last < prev){ reasons.push('Last candle bearish (price falling)'); confidence += 6; }
+
+    // ATR magnitude — if ATR is high relative to price, reduce confidence due to volatility
+    const atrRatio = (lastAtr && last)? (lastAtr / Math.max(last,1)) : 0;
+    if(atrRatio > 0.02){ reasons.push('Volatility high (ATR) — price swings larger'); confidence -= 8; } else { reasons.push('Volatility moderate (ATR)'); confidence += 4; }
+
+    // price vs ema21
+    if(last > lastE21){ reasons.push('Price is above EMA21 — support for longs'); confidence += 4; }
+    else { reasons.push('Price is below EMA21 — support for shorts'); confidence += 4; }
+
+    // clamp confidence 10..95
+    confidence = Math.max(10, Math.min(95, Math.round(confidence)));
+
+    // compute entry/sl/tp using ATR
+    const slMult = parseFloat(slMultInput.value) || 1.0;
+    const tpMult = parseFloat(tpMultInput.value) || 2.0;
+    let entry = last;
+    let SL, TP;
+    if(signal.startsWith('LONG')){
+      SL = entry - slMult * lastAtr;
+      TP = entry + tpMult * lastAtr;
+    } else {
+      SL = entry + slMult * lastAtr;
+      TP = entry - tpMult * lastAtr;
+    }
+
+    // format helpers
+    function nice(v){ if(!isFinite(v)) return '—'; if(Math.abs(v)>1000) return v.toFixed(2); if(Math.abs(v)>1) return v.toFixed(4); return v.toFixed(6); }
+
+    signalEl.textContent = signal;
+    indicatorsEl.textContent = `EMA9:${nice(lastE9)} EMA21:${nice(lastE21)} ATR14:${nice(lastAtr)}`;
+    entryEl.textContent = nice(entry);
+    slEl.textContent = nice(SL);
+    tpEl.textContent = nice(TP);
+    reasonText.innerHTML = reasons.map((r,i)=>`• ${r}`).join('<br>');
+    confidenceEl.textContent = `Estimated confidence: ${confidence}% (heuristic)`;
+
+    // update price if not updated
+    const p = await fetchPrice(exchange, symbol);
+    if(p) priceEl.textContent = (p>1?p.toFixed(4):p.toFixed(6));
+    pairMeta.textContent = `${exchange} • ${interval}`;
+
+  }catch(e){
+    console.error('analyze error', e);
+    alert('Analyze failed: ' + (e.message || e));
+  }
+}
+
+/* ---------- select current pair helper ---------- */
+function selectDefault(){
+  // pick BTCUSDT initially
+  const p = allBinanceSymbols.find(s=> s.symbol === 'BTCUSDT') || allBinanceSymbols[0];
+  if(p) selectPair(p.symbol, 'BINANCE');
+}
+setTimeout(selectDefault, 1200); // wait a bit for symbol list
+
+/* ---------- export/import account (local demo) ---------- */
+exportBtn.addEventListener('click', ()=>{
+  const users = getUsers();
+  const logged = localStorage.getItem(STORAGE_LOGGED);
+  if(!logged || !users[logged]) { alert('No logged user found'); return; }
+  const out = btoa(JSON.stringify(users[logged]));
+  exportOut.textContent = out;
+  alert('Export string created — copy it to import on another device');
+});
+importBtn.addEventListener('click', ()=>{
+  const s = prompt('Paste exported account string:');
+  if(!s) return;
+  try{
+    const decoded = atob(s); const obj = JSON.parse(decoded);
+    if(!obj.email || !obj.pwdHash || !obj.key) throw new Error('Invalid');
+    const users = getUsers(); users[obj.email] = obj; setUsers(users);
+    // mark key used
+    const keys = getKeys(); if(keys[obj.key]){ keys[obj.key].used=true; keys[obj.key].usedBy=obj.email; keys[obj.key].usedAt=new Date().toISOString(); setKeys(keys); }
+    alert('Imported — now login with email/password on this device');
+  }catch(e){
+    alert('Import failed: invalid string');
+  }
+});
+
+/* ----------- Activation & login UI (simple, inline) ----------- */
+const userArea = document.getElementById('userArea');
+function renderUserArea(){
+  const logged = localStorage.getItem(STORAGE_LOGGED);
+  if(logged){
+    userArea.innerHTML = `<div style="font-weight:700">${logged}</div><div class="muted" style="margin-top:6px">Activated</div><div style="margin-top:8px"><button id="logoutLocal" class="btn ghost">Logout</button></div>`;
+    document.getElementById('logoutLocal').addEventListener('click', ()=>{ localStorage.removeItem(STORAGE_LOGGED); location.reload(); });
+    return;
+  }
+  // show activation / login form
+  userArea.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <input id="keyInput" placeholder="Enter premium key (e.g. 3456-KHSJ-28NA)">
+      <div style="display:flex;gap:8px">
+        <button id="useKey" class="btn">Use Key</button>
+        <button id="showLogin" class="btn ghost">Login</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted)">Valid keys are single-use. After entering a valid key, register your Gmail & password (stored locally, password hashed).</div>
+    </div>
+  `;
+  document.getElementById('useKey').addEventListener('click', onUseKey);
+  document.getElementById('showLogin').addEventListener('click', showLoginPrompt);
+}
+renderUserArea();
+
+async function onUseKey(){
+  const k = document.getElementById('keyInput').value.trim();
+  if(!k) return alert('Enter key');
+  const keys = getKeys();
+  if(!keys[k]) return alert('Invalid key');
+  if(keys[k].used) return alert('Key already used/expired');
+  // prompt register
+  const email = prompt('Key valid. Enter your Gmail to register (example: you@gmail.com):');
+  if(!email) return;
+  const password = prompt('Enter password (will be hashed locally):');
+  if(!password) return;
+  // create user
+  const users = getUsers();
+  if(users[email]) return alert('Email already registered on this device. Use login.');
+  const hash = await sha256(password);
+  users[email] = { email, pwdHash: hash, key: k, createdAt: new Date().toISOString() };
+  setUsers(users);
+  // mark key used
+  keys[k].used = true; keys[k].usedBy = email; keys[k].usedAt = new Date().toISOString(); setKeys(keys);
+  localStorage.setItem(STORAGE_LOGGED, email);
+  alert('Registered & activated. Dashboard unlocked.');
+  renderUserArea();
+  // open app view (scroll up)
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* simple login prompt */
+function showLoginPrompt(){
+  const email = prompt('Enter registered email:');
+  if(!email) return;
+  const password = prompt('Enter password:');
+  if(!password) return;
+  const users = getUsers();
+  if(!users[email]) return alert('No such user on this device');
+  sha256(password).then(h=>{
+    if(h !== users[email].pwdHash) return alert('Wrong password');
+    localStorage.setItem(STORAGE_LOGGED, email);
+    alert('Login successful');
+    renderUserArea();
+  });
+}
+
+/* ---------- utility: when user clicks search result or types pair in searchBox ---------- */
+searchBox.addEventListener('keydown', function(e){
+  if(e.key === 'Enter'){
+    const txt = searchBox.value.trim().toUpperCase();
+    if(!txt) return;
+    // try to match exactly symbol, base or base/quote
+    const found = allBinanceSymbols.find(s=> s.symbol === txt || (s.base + '/' + s.quote) === txt || s.base === txt);
+    if(found) selectPair(found.symbol, 'BINANCE');
+    else {
+      // try append USDT
+      const withUSDT = txt.includes('USDT') ? txt : (txt + 'USDT');
+      const found2 = allBinanceSymbols.find(s=> s.symbol === withUSDT);
+      if(found2) selectPair(found2.symbol, 'BINANCE');
+      else alert('Pair not found on Binance');
+    }
+  }
+});
+
+/* ---------- fetch price helper (repeated from earlier) ---------- */
+async function fetchPrice(exchange, symbol){
+  try{
+    if(exchange === 'BINANCE'){
+      const r = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=' + symbol);
+      const j = await r.json(); return parseFloat(j.price);
+    } else if(exchange === 'BYBIT'){
+      const r = await fetch('https://api.bybit.com/v2/public/tickers?symbol=' + symbol);
+      const j = await r.json(); if(j && j.result && j.result.length>0) return parseFloat(j.result[0].last_price);
+    } else if(exchange === 'OKX'){
+      const inst = symbol.replace('USDT','-USDT').replace('USDC','-USDC');
+      const r = await fetch('https://www.okx.com/api/v5/market/ticker?instId=' + inst);
+      const j = await r.json(); if(j && j.data && j.data.length>0) return parseFloat(j.data[0].last);
+    } else if(exchange === 'BITGET'){
+      const r = await fetch('https://api.bitget.com/api/spot/v1/market/ticker?symbol=' + symbol);
+      const j = await r.json(); if(j && j.data && j.data.length>0) return parseFloat(j.data[0].last);
+    }
+  }catch(e){ console.warn('price fetch err', e); }
+  return null;
+}
+
+/* ---------- small UX: if no pair selected after data loaded, pick BTCUSDT ---------- */
+setTimeout(()=> {
+  if(allBinanceSymbols && allBinanceSymbols.length>0 && !currentPair){
+    const found = allBinanceSymbols.find(s=> s.symbol==='BTCUSDT') || allBinanceSymbols[0];
+    if(found) selectPair(found.symbol, 'BINANCE');
+  }
+}, 1500);
+
+</script>
+</body>
+</html>
